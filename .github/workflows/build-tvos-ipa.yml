@@ -1,0 +1,47 @@
+
+name: Build Stratix tvOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout Stratix
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: xcodebuild -version
+
+      - name: Build tvOS Archive
+        run: |
+          xcodebuild \
+            -workspace Stratix.xcworkspace \
+            -scheme Stratix-ReleaseRun \
+            -configuration Release \
+            -sdk appletvos \
+            -destination 'generic/platform=tvOS' \
+            -archivePath "$RUNNER_TEMP/Stratix.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+
+          APP=$(find "$RUNNER_TEMP/Stratix.xcarchive/Products/Applications" \
+            -maxdepth 1 -name "*.app" -print -quit)
+
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+
+          cd "$RUNNER_TEMP"
+          zip -r Stratix-tvOS.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stratix-tvOS-IPA
+          path: ${{ runner.temp }}/Stratix-tvOS.ipa
+          retention-days: 7
